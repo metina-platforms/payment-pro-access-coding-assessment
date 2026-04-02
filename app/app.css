@@ -5,11 +5,74 @@
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
-html,
-body {
-  @apply bg-white dark:bg-gray-950;
 
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
+@layer base {
+  :root {
+    --coal-ink: #12121c;
+    --coal-orange: #ff5a1f;
+    --coal-bg: #f7f6f3;
+    --coal-muted: #6b7280;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background-color: var(--coal-bg);
+    color: var(--coal-ink);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+@layer utilities {
+  .text-coal-ink {
+    color: var(--coal-ink);
+  }
+
+  .text-coal-orange {
+    color: var(--coal-orange);
+  }
+
+  .text-coal-muted {
+    color: var(--coal-muted);
+  }
+
+  .bg-coal-ink {
+    background-color: var(--coal-ink);
+  }
+
+  .bg-coal-orange {
+    background-color: var(--coal-orange);
+  }
+
+  .bg-coal-bg {
+    background-color: var(--coal-bg);
+  }
+
+  .border-coal-ink {
+    border-color: var(--coal-ink);
+  }
+
+  .border-coal-orange {
+    border-color: var(--coal-orange);
+  }
+
+  .ring-coal-orange {
+    --tw-ring-color: var(--coal-orange);
   }
 }
