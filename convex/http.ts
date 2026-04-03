@@ -1,10 +1,16 @@
 import { httpRouter } from "convex/server";
 import { components, internal } from "./_generated/api";
 import { registerRoutes } from "@convex-dev/stripe";
+import { auth } from "./auth";
 import type Stripe from "stripe";
+import { Resend } from "resend";
 
 const http = httpRouter();
 
+// ─── Convex Auth routes ───────────────────────────────────────────────────────
+auth.addHttpRoutes(http);
+
+// ─── Stripe webhook ───────────────────────────────────────────────────────────
 registerRoutes(http, components.stripe, {
   webhookPath: "/stripe/webhook",
   events: {
@@ -12,12 +18,16 @@ registerRoutes(http, components.stripe, {
       ctx,
       event: Stripe.CheckoutSessionCompletedEvent
     ) => {
+      console.log("== WEBHOOK RECEIVED: checkout.session.completed ==", event.id);
       const session = event.data.object;
-      // userId was stored as the tokenIdentifier in subscriptionMetadata
       const userId = session.metadata?.userId;
-      if (!userId) return;
+      console.log("== WEBHOOK METADATA USER ID ==", userId);
+      if (!userId) {
+         console.warn("== NO USER ID IN METADATA, ABORTING ==");
+         return;
+      }
 
-      await ctx.runMutation(internal.paymentsDb.fulfillCheckout, {
+      const result = await ctx.runMutation(internal.paymentsDb.fulfillCheckout, {
         userId,
         eventId: event.id,
         amount: session.amount_total ?? 0,
@@ -25,6 +35,17 @@ registerRoutes(http, components.stripe, {
         status: session.payment_status,
         createdAt: Date.now(),
       });
+
+      // Send confirmation email via Resend if it's a new successful payment
+      if (result?.email && process.env.RESEND_API_KEY) {
+        const resend = new Resend(process.env.RESEND_API_KEY);
+        await resend.emails.send({
+          from: "Payment Pro <onboarding@resend.dev>",
+          to: [result.email],
+          subject: "Your PRO Upgrade is Complete!",
+          html: "<p>Thank you for your purchase! Your account has successfully been upgraded to PRO. Access your new features directly from the dashboard.</p>",
+        });
+      }
     },
   },
 });

@@ -1,9 +1,20 @@
-import React, { useState } from "react";
-import { useApp, isPro, formatCurrency, formatDate } from "../../lib/AppContext";
-import { Button, Card, Badge } from "../../components/ui";
+import React, { useMemo, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+    Activity,
+    ArrowRight,
+    Check,
+    CircleDollarSign,
+    Clock3,
+    CreditCard,
+    Crown,
+    LayoutDashboard,
+} from "lucide-react";
+import { Link } from "react-router";
+import { formatCurrency, formatDate, isPro, useApp } from "../../lib/AppContext";
+import { Reveal } from "../../components/motion";
+import { Badge, Button, Card, EmptyState, buttonClassName } from "../../components/ui";
 import { Guard } from "../../components/Layout";
-
-// ─── Plan comparison data ─────────────────────────────────────────────────────
 
 const FREE_FEATURES = [
     "Unlimited payment links",
@@ -16,14 +27,12 @@ const FREE_FEATURES = [
 const PRO_FEATURES = [
     "Everything in Free",
     "Revenue splits",
-    "x402 HTTP paywalls",
-    "Advanced analytics + CSV export",
+    "Protected HTTP paywalls",
+    "Advanced analytics and CSV export",
     "Up to 5 team seats",
     "Priority email support",
     "Higher API rate limits",
 ];
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export default function BillingPage() {
     return (
@@ -34,232 +43,400 @@ export default function BillingPage() {
 }
 
 function BillingContent() {
-    const { currentUser, payments, upgradeToPro, markUserPro } = useApp();
+    const { currentUser, payments, upgradeToPro, markUserPro, isAuthLoading } = useApp();
     const [loading, setLoading] = useState(false);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const userPayments = payments
-        .filter((p) => p.userId === currentUser?.id)
-        .sort((a, b) => b.createdAt - a.createdAt);
+    const userPayments = useMemo(
+        () =>
+            payments
+                .filter((payment) => payment.userId === currentUser?._id)
+                .sort((left, right) => right.createdAt - left.createdAt),
+        [currentUser?._id, payments]
+    );
 
     const handleUpgrade = async () => {
         setErrorMsg(null);
         setLoading(true);
+
         try {
             const url = await upgradeToPro();
-            // In production this would redirect to url (Stripe hosted page).
-            // For the demo we simulate a completed checkout.
-            await new Promise((r) => setTimeout(r, 600));
-            if (currentUser) markUserPro(currentUser.id);
+
+            if (url && url !== "https://checkout.stripe.com/mock-session") {
+                window.location.href = url;
+                return;
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 600));
+
+            if (currentUser) {
+                markUserPro(currentUser._id);
+            }
+
             setSuccessMsg(
-                `Payment successful! In production you'd be redirected to:\n${url}`
+                `Demo checkout completed. In production this account would redirect to: ${url}`
             );
         } catch {
-            setErrorMsg("Something went wrong. Please try again.");
+            setErrorMsg("Something went wrong. Try the checkout again.");
         } finally {
             setLoading(false);
         }
     };
 
-    if (!currentUser) return null;
+    if (isAuthLoading) {
+        return (
+            <div className="flex min-h-[60vh] items-center justify-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-coal-gray-200 bg-white/75">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-coal-orange border-t-transparent" />
+                </div>
+            </div>
+        );
+    }
+
+    if (!currentUser) {
+        return null;
+    }
 
     const userIsPro = isPro(currentUser);
+    const totalSpend = userPayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const lastPayment = userPayments[0] ?? null;
+
+    const summaryStats: Array<{
+        label: string;
+        value: string;
+        note: string;
+        icon: LucideIcon;
+    }> = [
+        {
+            label: "Current Plan",
+            value: userIsPro ? "PRO" : "Free",
+            note: currentUser.role === "ADMIN" ? "Admin seat" : "Member seat",
+            icon: Crown,
+        },
+        {
+            label: "Payments Recorded",
+            value: String(userPayments.length),
+            note: userPayments.length === 1 ? "Single charge" : "Charge history",
+            icon: CreditCard,
+        },
+        {
+            label: "Total Processed",
+            value: userPayments.length ? formatCurrency(totalSpend) : "$0.00",
+            note: "Across all recorded payments",
+            icon: CircleDollarSign,
+        },
+        {
+            label: "Latest Charge",
+            value: lastPayment ? formatDate(lastPayment.createdAt) : "None Yet",
+            note: lastPayment ? lastPayment.status : "No completed payments",
+            icon: Clock3,
+        },
+    ];
 
     return (
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 flex flex-col gap-10">
-            {/* Page header */}
-            <div>
-                <h1 className="text-3xl font-black text-coal-ink tracking-tight">
-                    Billing
-                </h1>
-                <p className="text-coal-muted mt-1">
-                    Manage your plan and view payment history.
-                </p>
-            </div>
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+            <Reveal>
+                <Card glow className="relative overflow-hidden p-6 sm:p-8">
+                    <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-coal-orange/60 to-transparent" />
 
-            {/* Current plan card */}
-            <Card className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-coal-muted uppercase tracking-widest">
-                            Current plan
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-3 mt-1">
-                        <span className="text-2xl font-black text-coal-ink">
-                            {userIsPro ? "PRO" : "Free"}
-                        </span>
-                        <Badge variant={userIsPro ? "pro" : "free"}>
-                            {currentUser.plan}
-                        </Badge>
-                        {currentUser.role === "ADMIN" && (
-                            <Badge variant="admin">Admin</Badge>
-                        )}
-                    </div>
-                    <p className="text-sm text-coal-muted mt-0.5">
-                        {userIsPro
-                            ? "You have full access to all PRO features."
-                            : "Upgrade to PRO to unlock advanced features."}
-                    </p>
-                </div>
-
-                {!userIsPro && (
-                    <Button size="lg" onClick={handleUpgrade} loading={loading}>
-                        Upgrade to PRO — $29/mo →
-                    </Button>
-                )}
-            </Card>
-
-            {/* Feedback messages */}
-            {successMsg && (
-                <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700 whitespace-pre-line">
-                    ✅ {successMsg}
-                </div>
-            )}
-            {errorMsg && (
-                <div className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">
-                    ⚠️ {errorMsg}
-                </div>
-            )}
-
-            {/* Plans comparison */}
-            <div>
-                <h2 className="text-lg font-bold text-coal-ink mb-5 tracking-tight">
-                    Plans
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Free */}
-                    <Card className={`p-6 flex flex-col gap-5 ${!userIsPro ? "ring-2 ring-coal-ink" : ""}`}>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="font-bold text-coal-ink">Starter</p>
-                                <p className="text-2xl font-black text-coal-ink mt-1">
-                                    Free{" "}
-                                    <span className="text-sm font-normal text-coal-muted">
-                                        forever
-                                    </span>
-                                </p>
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <div className="max-w-2xl">
+                            <p className="section-kicker">Billing Workspace</p>
+                            <h1 className="mt-4 text-4xl font-semibold text-coal-ink sm:text-5xl">
+                                Keep plan control, payment history, and upgrade actions in one view.
+                            </h1>
+                            <p className="mt-4 text-sm leading-7 text-coal-muted">
+                                Review the active plan, inspect recent payments, and move the account
+                                into the protected PRO workspace when you are ready.
+                            </p>
+                            <div className="mt-5 flex flex-wrap gap-2">
+                                <Badge variant={userIsPro ? "pro" : "free"}>
+                                    <Crown className="h-3.5 w-3.5" />
+                                    {currentUser.plan}
+                                </Badge>
+                                {currentUser.role === "ADMIN" && (
+                                    <Badge variant="admin">
+                                        <LayoutDashboard className="h-3.5 w-3.5" />
+                                        Admin
+                                    </Badge>
+                                )}
                             </div>
-                            {!userIsPro && (
-                                <Badge variant="neutral">Current</Badge>
-                            )}
                         </div>
-                        <ul className="flex flex-col gap-2">
-                            {FREE_FEATURES.map((f) => (
-                                <li key={f} className="flex items-center gap-2 text-sm text-coal-muted">
-                                    <span className="text-emerald-500 font-bold text-base leading-none">✓</span>
-                                    {f}
-                                </li>
-                            ))}
-                        </ul>
-                    </Card>
 
-                    {/* PRO */}
-                    <Card
-                        glow
-                        className={`p-6 flex flex-col gap-5 ${userIsPro ? "ring-2 ring-coal-ink" : ""}`}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="font-bold text-coal-ink">Pro</p>
-                                <p className="text-2xl font-black text-coal-ink mt-1">
-                                    $29{" "}
-                                    <span className="text-sm font-normal text-coal-muted">
-                                        / month
-                                    </span>
-                                </p>
-                            </div>
-                            {userIsPro ? (
-                                <Badge variant="pro">Current</Badge>
+                        <div className="flex flex-wrap gap-3">
+                            {!userIsPro ? (
+                                <Button size="lg" onClick={handleUpgrade} loading={loading}>
+                                    Upgrade to PRO - $29/mo
+                                    <ArrowRight className="h-4 w-4" />
+                                </Button>
                             ) : (
-                                <Badge variant="neutral">Recommended</Badge>
+                                <Link
+                                    to="/pro"
+                                    className={buttonClassName({
+                                        size: "lg",
+                                    })}
+                                >
+                                    Open PRO Workspace
+                                    <ArrowRight className="h-4 w-4" />
+                                </Link>
+                            )}
+                            {currentUser.role === "ADMIN" && (
+                                <Link
+                                    to="/admin"
+                                    className={buttonClassName({
+                                        variant: "secondary",
+                                        size: "lg",
+                                    })}
+                                >
+                                    Open Admin
+                                </Link>
                             )}
                         </div>
-                        <ul className="flex flex-col gap-2">
-                            {PRO_FEATURES.map((f) => (
-                                <li key={f} className="flex items-center gap-2 text-sm text-coal-muted">
-                                    <span className="text-coal-orange font-bold text-base leading-none">✓</span>
-                                    {f}
-                                </li>
-                            ))}
-                        </ul>
-                        {!userIsPro && (
-                            <Button onClick={handleUpgrade} loading={loading} className="mt-auto">
-                                Upgrade now →
-                            </Button>
+                    </div>
+
+                    <div className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        {summaryStats.map((item, index) => (
+                            <Reveal
+                                key={item.label}
+                                delay={0.08 + index * 0.06}
+                                className="rounded-[24px] border border-coal-gray-200 bg-white/76 p-5"
+                            >
+                                <item.icon className="h-4.5 w-4.5 text-coal-orange-strong" />
+                                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                    {item.label}
+                                </p>
+                                <p className="mt-3 text-2xl font-semibold text-coal-ink tabular-nums">
+                                    {item.value}
+                                </p>
+                                <p className="mt-2 text-sm text-coal-muted">{item.note}</p>
+                            </Reveal>
+                        ))}
+                    </div>
+                </Card>
+            </Reveal>
+
+            {successMsg && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-[24px] border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm leading-7 text-emerald-700"
+                >
+                    {successMsg}
+                </div>
+            )}
+
+            {errorMsg && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-[24px] border border-red-200 bg-red-50 px-5 py-4 text-sm leading-7 text-red-600"
+                >
+                    {errorMsg}
+                </div>
+            )}
+
+            <section>
+                <Reveal className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p className="section-kicker">Plans</p>
+                        <h2 className="mt-3 text-3xl font-semibold text-coal-ink">
+                            Choose the access level that fits the account.
+                        </h2>
+                    </div>
+                    <p className="max-w-md text-sm leading-7 text-coal-muted">
+                        The free tier is useful for testing payment flows. PRO unlocks the gated
+                        modules and the richer analytics surfaces.
+                    </p>
+                </Reveal>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <Reveal>
+                        <PlanCard
+                            title="Starter"
+                            price="Free"
+                            subtitle="For setup, testing, and lightweight billing flows."
+                            features={FREE_FEATURES}
+                            badge={!userIsPro ? "Current" : undefined}
+                            icon={CreditCard}
+                        />
+                    </Reveal>
+
+                    <Reveal delay={0.08}>
+                        <PlanCard
+                            title="PRO"
+                            price="$29"
+                            priceSuffix="/ month"
+                            subtitle="For teams that need protected content, analytics, and admin visibility."
+                            features={PRO_FEATURES}
+                            badge={userIsPro ? "Current" : "Recommended"}
+                            highlighted
+                            icon={Crown}
+                            action={
+                                !userIsPro ? (
+                                    <Button onClick={handleUpgrade} loading={loading} className="w-full sm:w-auto">
+                                        Upgrade to PRO
+                                        <ArrowRight className="h-4 w-4" />
+                                    </Button>
+                                ) : (
+                                    <Link
+                                        to="/pro"
+                                        className={buttonClassName({
+                                            variant: "secondary",
+                                        })}
+                                    >
+                                        Visit PRO Workspace
+                                        <ArrowRight className="h-4 w-4" />
+                                    </Link>
+                                )
+                            }
+                        />
+                    </Reveal>
+                </div>
+            </section>
+
+            <section>
+                <Reveal className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p className="section-kicker">Payment History</p>
+                        <h2 className="mt-3 text-3xl font-semibold text-coal-ink">
+                            Review the charge record for this account.
+                        </h2>
+                    </div>
+                    <p className="max-w-md text-sm leading-7 text-coal-muted">
+                        Every row is formatted from the stored payment data so you can inspect dates,
+                        amounts, and status without leaving the billing surface.
+                    </p>
+                </Reveal>
+
+                <Reveal delay={0.08}>
+                    <Card className="overflow-hidden">
+                        {userPayments.length === 0 ? (
+                            <EmptyState
+                                icon={<Activity className="h-5 w-5" />}
+                                title="No Payments Yet"
+                                description="Upgrade to PRO or seed a payment to see the account history appear here."
+                            />
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[720px] text-sm tabular-nums">
+                                    <thead className="bg-coal-gray-50">
+                                        <tr className="border-b border-coal-gray-200">
+                                            {["Date", "Amount", "Currency", "Status", "Event ID"].map((heading) => (
+                                                <th
+                                                    key={heading}
+                                                    className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted"
+                                                >
+                                                    {heading}
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {userPayments.map((payment) => (
+                                            <tr
+                                                key={payment.id}
+                                                className="border-b border-coal-gray-100 last:border-b-0"
+                                            >
+                                                <td className="px-4 py-3 text-coal-muted">
+                                                    {formatDate(payment.createdAt)}
+                                                </td>
+                                                <td className="px-4 py-3 font-semibold text-coal-ink">
+                                                    {formatCurrency(payment.amount, payment.currency)}
+                                                </td>
+                                                <td className="px-4 py-3 uppercase text-coal-muted">
+                                                    {payment.currency}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <Badge
+                                                        variant={
+                                                            payment.status === "succeeded"
+                                                                ? "success"
+                                                                : payment.status === "failed"
+                                                                    ? "failed"
+                                                                    : "pending"
+                                                        }
+                                                    >
+                                                        {payment.status}
+                                                    </Badge>
+                                                </td>
+                                                <td className="px-4 py-3 font-mono text-xs text-coal-muted">
+                                                    {payment.eventId}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         )}
                     </Card>
-                </div>
-            </div>
-
-            {/* Payment history */}
-            <div>
-                <h2 className="text-lg font-bold text-coal-ink mb-5 tracking-tight">
-                    Payment history
-                </h2>
-
-                {userPayments.length === 0 ? (
-                    <Card className="p-8 text-center">
-                        <p className="text-coal-muted text-sm">No payments yet.</p>
-                    </Card>
-                ) : (
-                    <Card className="overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-coal-gray-200 bg-coal-gray-50">
-                                        {["Date", "Amount", "Currency", "Status", "Event ID"].map(
-                                            (h) => (
-                                                <th
-                                                    key={h}
-                                                    className="px-4 py-3 text-left text-[11px] font-semibold text-coal-muted uppercase tracking-wider whitespace-nowrap"
-                                                >
-                                                    {h}
-                                                </th>
-                                            )
-                                        )}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {userPayments.map((p) => (
-                                        <tr
-                                            key={p.id}
-                                            className="border-b border-coal-gray-100 last:border-0 hover:bg-coal-gray-50 transition-colors"
-                                        >
-                                            <td className="px-4 py-3 text-xs text-coal-muted whitespace-nowrap">
-                                                {formatDate(p.createdAt)}
-                                            </td>
-                                            <td className="px-4 py-3 font-semibold text-coal-ink whitespace-nowrap">
-                                                {formatCurrency(p.amount, p.currency)}
-                                            </td>
-                                            <td className="px-4 py-3 text-xs text-coal-muted uppercase">
-                                                {p.currency}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <Badge
-                                                    variant={
-                                                        p.status === "succeeded"
-                                                            ? "success"
-                                                            : p.status === "failed"
-                                                                ? "failed"
-                                                                : "pending"
-                                                    }
-                                                >
-                                                    {p.status}
-                                                </Badge>
-                                            </td>
-                                            <td className="px-4 py-3 font-mono text-[11px] text-coal-muted">
-                                                {p.eventId}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </Card>
-                )}
-            </div>
+                </Reveal>
+            </section>
         </div>
+    );
+}
+
+function PlanCard({
+    title,
+    price,
+    priceSuffix,
+    subtitle,
+    features,
+    badge,
+    highlighted = false,
+    action,
+    icon: Icon,
+}: {
+    title: string;
+    price: string;
+    priceSuffix?: string;
+    subtitle: string;
+    features: string[];
+    badge?: string;
+    highlighted?: boolean;
+    action?: React.ReactNode;
+    icon: LucideIcon;
+}) {
+    return (
+        <Card className={["p-6 sm:p-7", highlighted ? "ring-2 ring-coal-orange/25" : ""].join(" ")}>
+            <div className="flex flex-col gap-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <Icon className="h-5 w-5 text-coal-orange-strong" />
+                        <p className="section-kicker mt-4">{title}</p>
+                        <div className="mt-3 flex items-end gap-2">
+                            <span className="text-4xl font-semibold text-coal-ink">{price}</span>
+                            {priceSuffix && (
+                                <span className="pb-1 text-sm text-coal-muted">{priceSuffix}</span>
+                            )}
+                        </div>
+                        <p className="mt-3 max-w-md text-sm leading-7 text-coal-muted">
+                            {subtitle}
+                        </p>
+                    </div>
+                    {badge && (
+                        <Badge variant={badge === "Current" && title === "PRO" ? "pro" : "neutral"}>
+                            {badge}
+                        </Badge>
+                    )}
+                </div>
+
+                <ul className="space-y-3">
+                    {features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-3 text-sm leading-7 text-coal-muted">
+                            <span
+                                aria-hidden="true"
+                                className="mt-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-coal-gray-100 text-coal-ink"
+                            >
+                                <Check className="h-3.5 w-3.5" />
+                            </span>
+                            <span>{feature}</span>
+                        </li>
+                    ))}
+                </ul>
+
+                {action && <div className="pt-2">{action}</div>}
+            </div>
+        </Card>
     );
 }

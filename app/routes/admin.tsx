@@ -1,10 +1,30 @@
-import React, { useState, useMemo } from "react";
-import { useApp, formatCurrency, formatDate } from "../../lib/AppContext";
-import { Card, Badge, EmptyState } from "../../components/ui";
+import React, { useDeferredValue, useMemo, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+    ArrowUpDown,
+    ChartColumn,
+    CircleDollarSign,
+    Crown,
+    Search,
+    Users,
+} from "lucide-react";
+import { formatCurrency, formatDate, useApp } from "../../lib/AppContext";
+import { Reveal } from "../../components/motion";
+import { Badge, Card, EmptyState } from "../../components/ui";
 import { Guard } from "../../components/Layout";
 import type { AdminPaymentRow } from "../../types";
 
-// ─── Component ────────────────────────────────────────────────────────────────
+type SortKey = keyof AdminPaymentRow;
+type SortDir = "asc" | "desc";
+
+const COLUMNS: Array<{ key: SortKey; label: string }> = [
+    { key: "email", label: "User" },
+    { key: "plan", label: "Plan" },
+    { key: "role", label: "Role" },
+    { key: "lastPaymentStatus", label: "Last Payment" },
+    { key: "lastPaymentAmount", label: "Amount" },
+    { key: "lastPaymentDate", label: "Date" },
+];
 
 export default function AdminPaymentsPage() {
     return (
@@ -14,238 +34,262 @@ export default function AdminPaymentsPage() {
     );
 }
 
-type SortKey = keyof AdminPaymentRow;
-type SortDir = "asc" | "desc";
-
 function AdminContent() {
-    const { adminSummary } = useApp();
+    const { adminSummary, isAuthLoading } = useApp();
     const [search, setSearch] = useState("");
     const [planFilter, setPlanFilter] = useState<"ALL" | "FREE" | "PRO">("ALL");
     const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
         key: "email",
         dir: "asc",
     });
+    const deferredSearch = useDeferredValue(search);
 
     const handleSort = (key: SortKey) => {
-        setSort((prev) =>
-            prev.key === key
-                ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        setSort((previous) =>
+            previous.key === key
+                ? { key, dir: previous.dir === "asc" ? "desc" : "asc" }
                 : { key, dir: "asc" }
         );
     };
 
     const filtered = useMemo(() => {
         let rows = [...adminSummary];
+        const query = deferredSearch.trim().toLowerCase();
 
-        if (search.trim()) {
-            const q = search.toLowerCase();
-            rows = rows.filter((r) => r.email.toLowerCase().includes(q));
+        if (query) {
+            rows = rows.filter((row) => row.email.toLowerCase().includes(query));
         }
 
         if (planFilter !== "ALL") {
-            rows = rows.filter((r) => r.plan === planFilter);
+            rows = rows.filter((row) => row.plan === planFilter);
         }
 
-        rows.sort((a, b) => {
-            const av = a[sort.key] ?? "";
-            const bv = b[sort.key] ?? "";
-            const cmp = String(av).localeCompare(String(bv), undefined, {
+        rows.sort((left, right) => {
+            const leftValue = left[sort.key] ?? "";
+            const rightValue = right[sort.key] ?? "";
+            const comparison = String(leftValue).localeCompare(String(rightValue), undefined, {
                 numeric: true,
             });
-            return sort.dir === "asc" ? cmp : -cmp;
+            return sort.dir === "asc" ? comparison : -comparison;
         });
 
         return rows;
-    }, [adminSummary, search, planFilter, sort]);
+    }, [adminSummary, deferredSearch, planFilter, sort]);
 
-    // Summary stats
-    const totalPro = adminSummary.filter((r) => r.plan === "PRO").length;
+    const totalPro = adminSummary.filter((row) => row.plan === "PRO").length;
     const totalRevenue = adminSummary.reduce(
-        (sum, r) => sum + (r.lastPaymentAmount ?? 0),
+        (sum, row) => sum + (row.lastPaymentAmount ?? 0),
         0
     );
+    const updatedAt = new Intl.DateTimeFormat("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+    }).format(new Date());
+
+    const summaryStats: Array<{ label: string; value: string; icon: LucideIcon }> = [
+        { label: "Total Users", value: String(adminSummary.length), icon: Users },
+        { label: "PRO Subscribers", value: String(totalPro), icon: Crown },
+        { label: "Free Users", value: String(adminSummary.length - totalPro), icon: Users },
+        { label: "Total Collected", value: formatCurrency(totalRevenue), icon: CircleDollarSign },
+    ];
+
+    if (isAuthLoading) {
+        return (
+            <div className="flex min-h-[60vh] items-center justify-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-coal-gray-200 bg-white/75">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-coal-orange border-t-transparent" />
+                </div>
+            </div>
+        );
+    }
 
     return (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 flex flex-col gap-8">
-            {/* Header */}
-            <div>
-                <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="admin">Admin</Badge>
-                </div>
-                <h1 className="text-3xl font-black text-coal-ink tracking-tight">
-                    Payments
-                </h1>
-                <p className="text-coal-muted mt-1">
-                    All users, plans, and payment activity in one view.
-                </p>
-            </div>
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+            <Reveal>
+                <Card glow className="relative overflow-hidden p-6 sm:p-8">
+                    <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-coal-orange/60 to-transparent" />
 
-            {/* Stat cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {[
-                    { label: "Total users", value: adminSummary.length },
-                    { label: "PRO subscribers", value: totalPro },
-                    {
-                        label: "Free users",
-                        value: adminSummary.length - totalPro,
-                    },
-                    {
-                        label: "Total collected",
-                        value: formatCurrency(totalRevenue),
-                    },
-                ].map((s) => (
-                    <Card key={s.label} className="p-4 flex flex-col gap-1">
-                        <span className="text-2xl font-black text-coal-ink">
-                            {s.value}
-                        </span>
-                        <span className="text-xs text-coal-muted">{s.label}</span>
-                    </Card>
-                ))}
-            </div>
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <div className="max-w-2xl">
+                            <div className="flex flex-wrap gap-2">
+                                <Badge variant="admin">
+                                    <ChartColumn className="h-3.5 w-3.5" />
+                                    Admin
+                                </Badge>
+                                <Badge variant="neutral">{filtered.length} Visible Rows</Badge>
+                            </div>
+                            <h1 className="mt-5 text-4xl font-semibold text-coal-ink sm:text-5xl">
+                                Inspect user plans and payment status without leaving the dashboard.
+                            </h1>
+                            <p className="mt-4 text-sm leading-7 text-coal-muted">
+                                Search by account, filter by plan, and sort the table to audit how access
+                                and payments line up across the seeded data.
+                            </p>
+                        </div>
 
-            {/* Filters */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <div className="relative flex-1 max-w-sm">
-                    <svg
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-coal-muted"
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                    >
-                        <circle cx="11" cy="11" r="8" />
-                        <path d="M21 21l-4.35-4.35" />
-                    </svg>
-                    <input
-                        type="text"
-                        placeholder="Search by email…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-coal-gray-200 text-sm text-coal-ink placeholder:text-coal-muted bg-white focus:outline-none focus:ring-2 focus:ring-coal-orange/40 focus:border-coal-orange/60 transition-all"
-                    />
-                </div>
+                        <div className="rounded-[24px] border border-coal-gray-200 bg-white/76 px-4 py-4">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                Updated
+                            </p>
+                            <p className="mt-2 text-2xl font-semibold text-coal-ink tabular-nums">
+                                {updatedAt}
+                            </p>
+                        </div>
+                    </div>
 
-                <div className="flex items-center gap-1 p-1 rounded-xl border border-coal-gray-200 bg-coal-gray-50 self-start">
-                    {(["ALL", "PRO", "FREE"] as const).map((p) => (
-                        <button
-                            key={p}
-                            onClick={() => setPlanFilter(p)}
-                            className={[
-                                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer",
-                                planFilter === p
-                                    ? "bg-coal-ink text-white shadow-sm"
-                                    : "text-coal-muted hover:text-coal-ink",
-                            ].join(" ")}
-                        >
-                            {p}
-                        </button>
-                    ))}
-                </div>
-            </div>
+                    <div className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        {summaryStats.map((item, index) => (
+                            <Reveal
+                                key={item.label}
+                                delay={0.08 + index * 0.06}
+                                className="rounded-[24px] border border-coal-gray-200 bg-white/76 p-5"
+                            >
+                                <item.icon className="h-4.5 w-4.5 text-coal-orange-strong" />
+                                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                    {item.label}
+                                </p>
+                                <p className="mt-3 text-2xl font-semibold text-coal-ink tabular-nums">
+                                    {item.value}
+                                </p>
+                            </Reveal>
+                        ))}
+                    </div>
+                </Card>
+            </Reveal>
 
-            {/* Table */}
-            <Card className="overflow-hidden">
-                {filtered.length === 0 ? (
-                    <EmptyState
-                        icon="🔍"
-                        title="No users found"
-                        description={
-                            search
-                                ? `No users match "${search}".`
-                                : "No users in this plan tier."
-                        }
-                    />
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-coal-gray-200 bg-coal-gray-50">
-                                    {(
-                                        [
-                                            { key: "email", label: "User" },
-                                            { key: "plan", label: "Plan" },
-                                            { key: "role", label: "Role" },
-                                            { key: "lastPaymentStatus", label: "Last payment" },
-                                            { key: "lastPaymentAmount", label: "Amount" },
-                                            { key: "lastPaymentDate", label: "Date" },
-                                        ] as { key: SortKey; label: string }[]
-                                    ).map((col) => (
-                                        <th
-                                            key={col.key}
-                                            onClick={() => handleSort(col.key)}
-                                            className="px-4 py-3 text-left text-[11px] font-semibold text-coal-muted uppercase tracking-wider whitespace-nowrap cursor-pointer hover:text-coal-ink select-none transition-colors"
-                                        >
-                                            <span className="inline-flex items-center gap-1">
-                                                {col.label}
-                                                {sort.key === col.key && (
-                                                    <span className="text-coal-orange">
-                                                        {sort.dir === "asc" ? "↑" : "↓"}
-                                                    </span>
-                                                )}
-                                            </span>
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filtered.map((row) => (
-                                    <AdminRow key={row.userId} row={row} />
+            <Reveal delay={0.06}>
+                <Card className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="relative w-full max-w-md">
+                            <label
+                                htmlFor="admin-search"
+                                className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted"
+                            >
+                                Search Accounts
+                            </label>
+                            <Search
+                                aria-hidden="true"
+                                className="pointer-events-none absolute left-4 top-[3.35rem] h-4 w-4 -translate-y-1/2 text-coal-muted"
+                            />
+                            <input
+                                id="admin-search"
+                                name="adminSearch"
+                                type="search"
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder="Search by email"
+                                autoComplete="off"
+                                spellCheck={false}
+                                className="w-full rounded-[22px] border border-coal-gray-200 bg-white pl-11 pr-4 py-3 text-sm text-coal-ink transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-coal-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coal-orange/40"
+                            />
+                        </div>
+
+                        <div>
+                            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                Plan Filter
+                            </p>
+                            <div className="inline-flex rounded-full border border-coal-gray-200 bg-coal-gray-50 p-1">
+                                {(["ALL", "PRO", "FREE"] as const).map((plan) => (
+                                    <button
+                                        key={plan}
+                                        type="button"
+                                        onClick={() => setPlanFilter(plan)}
+                                        aria-pressed={planFilter === plan}
+                                        className={[
+                                            "rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] transition-[background-color,color,box-shadow] duration-200",
+                                            planFilter === plan
+                                                ? "bg-coal-ink text-white shadow-[0_10px_24px_-18px_rgba(23,19,31,0.9)]"
+                                                : "text-coal-muted hover:text-coal-ink",
+                                        ].join(" ")}
+                                    >
+                                        {plan}
+                                    </button>
                                 ))}
-                            </tbody>
-                        </table>
+                            </div>
+                        </div>
                     </div>
-                )}
+                </Card>
+            </Reveal>
 
-                {/* Table footer */}
-                {filtered.length > 0 && (
-                    <div className="px-4 py-3 border-t border-coal-gray-100 flex items-center justify-between">
-                        <span className="text-xs text-coal-muted">
-                            {filtered.length} of {adminSummary.length} users
-                        </span>
-                        <span className="text-xs text-coal-muted font-mono">
-                            Last updated: {new Date().toLocaleTimeString()}
-                        </span>
-                    </div>
-                )}
-            </Card>
+            <Reveal delay={0.1}>
+                <Card className="overflow-hidden">
+                    {filtered.length === 0 ? (
+                        <EmptyState
+                            icon={<Search className="h-5 w-5" />}
+                            title="No Users Found"
+                            description={
+                                deferredSearch
+                                    ? `No user matches "${deferredSearch}".`
+                                    : "No users match the current plan filter."
+                            }
+                        />
+                    ) : (
+                        <>
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[840px] text-sm tabular-nums">
+                                    <thead className="bg-coal-gray-50">
+                                        <tr className="border-b border-coal-gray-200">
+                                            {COLUMNS.map((column) => (
+                                                <th
+                                                    key={column.key}
+                                                    className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted"
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSort(column.key)}
+                                                        className="inline-flex items-center gap-2 rounded-full px-2 py-1 transition-[color,background-color] duration-200 hover:bg-white hover:text-coal-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coal-orange/40"
+                                                    >
+                                                        <span>{column.label}</span>
+                                                        <ArrowUpDown className="h-3.5 w-3.5" />
+                                                    </button>
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filtered.map((row) => (
+                                            <AdminRow key={row.userId} row={row} />
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div className="flex flex-col gap-2 border-t border-coal-gray-100 px-4 py-3 text-xs uppercase tracking-[0.16em] text-coal-muted sm:flex-row sm:items-center sm:justify-between">
+                                <span>
+                                    Showing {filtered.length} of {adminSummary.length} users
+                                </span>
+                                <span>Sorted by {sort.key}</span>
+                            </div>
+                        </>
+                    )}
+                </Card>
+            </Reveal>
         </div>
     );
 }
 
-// ─── Table row ────────────────────────────────────────────────────────────────
-
 function AdminRow({ row }: { row: AdminPaymentRow }) {
     return (
-        <tr className="border-b border-coal-gray-100 last:border-0 hover:bg-coal-gray-50 transition-colors group">
-            {/* User */}
+        <tr className="border-b border-coal-gray-100 last:border-b-0">
             <td className="px-4 py-3">
-                <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-coal-ink flex items-center justify-center text-white text-[10px] font-bold uppercase shrink-0">
+                <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-coal-ink text-xs font-semibold uppercase text-white">
                         {row.email[0]}
                     </div>
-                    <span className="font-mono text-xs text-coal-ink truncate max-w-[160px]">
-                        {row.email}
-                    </span>
+                    <div className="min-w-0">
+                        <p className="truncate font-mono text-xs text-coal-ink">{row.email}</p>
+                        <p className="text-[11px] uppercase tracking-[0.16em] text-coal-muted">
+                            {row.userId}
+                        </p>
+                    </div>
                 </div>
             </td>
-
-            {/* Plan */}
             <td className="px-4 py-3">
-                <Badge variant={row.plan === "PRO" ? "pro" : "free"}>
-                    {row.plan}
-                </Badge>
+                <Badge variant={row.plan === "PRO" ? "pro" : "free"}>{row.plan}</Badge>
             </td>
-
-            {/* Role */}
             <td className="px-4 py-3">
-                <Badge variant={row.role === "ADMIN" ? "admin" : "neutral"}>
-                    {row.role}
-                </Badge>
+                <Badge variant={row.role === "ADMIN" ? "admin" : "neutral"}>{row.role}</Badge>
             </td>
-
-            {/* Status */}
             <td className="px-4 py-3">
                 {row.lastPaymentStatus ? (
                     <Badge
@@ -260,20 +304,16 @@ function AdminRow({ row }: { row: AdminPaymentRow }) {
                         {row.lastPaymentStatus}
                     </Badge>
                 ) : (
-                    <span className="text-coal-muted text-xs">—</span>
+                    <span className="text-coal-muted">None</span>
                 )}
             </td>
-
-            {/* Amount */}
-            <td className="px-4 py-3 text-sm font-semibold text-coal-ink">
+            <td className="px-4 py-3 font-semibold text-coal-ink">
                 {row.lastPaymentAmount != null
                     ? formatCurrency(row.lastPaymentAmount, row.lastPaymentCurrency ?? "usd")
-                    : <span className="text-coal-muted font-normal text-xs">—</span>}
+                    : "None"}
             </td>
-
-            {/* Date */}
-            <td className="px-4 py-3 text-xs text-coal-muted whitespace-nowrap">
-                {row.lastPaymentDate ? formatDate(row.lastPaymentDate) : "—"}
+            <td className="px-4 py-3 text-coal-muted">
+                {row.lastPaymentDate ? formatDate(row.lastPaymentDate) : "None"}
             </td>
         </tr>
     );

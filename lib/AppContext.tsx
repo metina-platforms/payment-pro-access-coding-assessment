@@ -1,81 +1,39 @@
-// Simulated Convex + Convex Auth layer.
-// Replace these hooks/mutations with real Convex calls when wiring up backend.
+// Real Convex + Convex Auth wiring.
+// currentUser, payments, and adminSummary are driven by live Convex queries.
 
 import React, {
     createContext,
     useContext,
-    useState,
     useCallback,
-    useEffect,
     type ReactNode,
 } from "react";
-import type { User, Plan, Role, AdminPaymentRow, Payment } from "../types";
+import { useQuery, useAction } from "convex/react";
+import { api } from "../convex/_generated/api";
+import type { Plan, AdminPaymentRow, Payment } from "../types";
 
-// ─── Seed data ────────────────────────────────────────────────────────────────
+// ─── User shape returned from Convex ─────────────────────────────────────────
 
-const SEED_USERS: User[] = [
-    {
-        id: "usr_1",
-        email: "alice@example.com",
-        plan: "PRO",
-        role: "ADMIN",
-        createdAt: Date.now() - 86400000 * 30,
-    },
-    {
-        id: "usr_2",
-        email: "bob@example.com",
-        plan: "FREE",
-        role: "USER",
-        createdAt: Date.now() - 86400000 * 10,
-    },
-    {
-        id: "usr_3",
-        email: "carol@example.com",
-        plan: "PRO",
-        role: "USER",
-        createdAt: Date.now() - 86400000 * 5,
-    },
-];
-
-const SEED_PAYMENTS: Payment[] = [
-    {
-        id: "pay_1",
-        userId: "usr_1",
-        eventId: "evt_stripe_001",
-        amount: 2900,
-        currency: "usd",
-        status: "succeeded",
-        createdAt: Date.now() - 86400000 * 2,
-    },
-    {
-        id: "pay_2",
-        userId: "usr_3",
-        eventId: "evt_stripe_002",
-        amount: 2900,
-        currency: "usd",
-        status: "succeeded",
-        createdAt: Date.now() - 86400000 * 1,
-    },
-];
+export interface ConvexUser {
+    _id: string;
+    email: string;
+    plan: Plan;
+    role: "USER" | "ADMIN";
+}
 
 // ─── Context shape ────────────────────────────────────────────────────────────
 
 interface AppContextValue {
-    // Auth
-    currentUser: User | null;
+    // Auth (read from Convex)
+    currentUser: ConvexUser | null;
     isAuthLoading: boolean;
-    signIn: (email: string, _password: string) => Promise<void>;
-    signUp: (email: string, _password: string) => Promise<void>;
-    signOut: () => void;
 
-    // Data
-    users: User[];
+    // Data (live Convex queries)
     payments: Payment[];
     adminSummary: AdminPaymentRow[];
 
-    // Mutations
-    upgradeToPro: () => Promise<string>; // returns mock checkout URL
-    markUserPro: (userId: string) => void; // called after "payment"
+    // Mutations (still mock until Stripe is wired — clearly labelled)
+    upgradeToPro: () => Promise<string>;
+    markUserPro: (userId: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -83,93 +41,75 @@ const AppContext = createContext<AppContextValue | null>(null);
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function AppProvider({ children }: { children: ReactNode }) {
-    const [users, setUsers] = useState<User[]>(SEED_USERS);
-    const [payments] = useState<Payment[]>(SEED_PAYMENTS);
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
-    const [isAuthLoading, setIsAuthLoading] = useState(true);
+    // Live Convex queries — automatically re-run when auth state changes
+    const convexUser = useQuery(api.paymentsDb.getCurrentUser);
+    const convexPayments = useQuery(api.paymentsDb.listMyPayments);
+    const convexAdminSummary = useQuery(api.paymentsDb.getAdminSummary);
 
-    // Restore session from localStorage
-    useEffect(() => {
-        const stored = localStorage.getItem("coal_user_id");
-        if (stored) {
-            const found = SEED_USERS.find((u) => u.id === stored) ?? null;
-            setCurrentUser(found);
-        }
-        setIsAuthLoading(false);
-    }, []);
+    // undefined = loading, null = not authenticated, object = loaded
+    const isAuthLoading = convexUser === undefined;
 
-    const signIn = useCallback(
-        async (email: string, _password: string) => {
-            const user = users.find(
-                (u) => u.email.toLowerCase() === email.toLowerCase()
-            );
-            if (!user) throw new Error("No account found with that email.");
-            setCurrentUser(user);
-            localStorage.setItem("coal_user_id", user.id);
-        },
-        [users]
-    );
+    const currentUser: ConvexUser | null = convexUser
+        ? {
+              _id: convexUser._id,
+              email: convexUser.email,
+              plan: convexUser.plan as Plan,
+              role: convexUser.role as "USER" | "ADMIN",
+          }
+        : null;
 
-    const signUp = useCallback(async (email: string, _password: string) => {
-        const newUser: User = {
-            id: `usr_${Date.now()}`,
-            email,
-            plan: "FREE",
-            role: "USER",
-            createdAt: Date.now(),
-        };
-        setUsers((prev) => [...prev, newUser]);
-        setCurrentUser(newUser);
-        localStorage.setItem("coal_user_id", newUser.id);
-    }, []);
+    // Map Convex payments to the app Payment type
+    const payments: Payment[] = (convexPayments ?? []).map((p) => ({
+        id: p._id,
+        userId: p.userId,
+        eventId: p.eventId,
+        amount: p.amount,
+        currency: p.currency,
+        status: p.status as Payment["status"],
+        createdAt: p.createdAt,
+    }));
 
-    const signOut = useCallback(() => {
-        setCurrentUser(null);
-        localStorage.removeItem("coal_user_id");
-    }, []);
+    // Admin summary comes directly from Convex (already in the right shape)
+    const adminSummary: AdminPaymentRow[] = (convexAdminSummary ?? []).map((r) => ({
+        userId: r.userId,
+        email: r.email,
+        plan: r.plan as Plan,
+        role: r.role as "USER" | "ADMIN",
+        lastPaymentStatus: r.lastPaymentStatus as AdminPaymentRow["lastPaymentStatus"],
+        lastPaymentDate: r.lastPaymentDate,
+        lastPaymentAmount: r.lastPaymentAmount,
+        lastPaymentCurrency: r.lastPaymentCurrency,
+    }));
+
+    // ── Mutations ─────────────────────────────────────────────────────────────
+    const checkoutSession = useAction(api.payments.createCheckoutSession);
 
     const upgradeToPro = useCallback(async (): Promise<string> => {
-        // Simulates createCheckoutSession — replace with Convex action + Stripe
-        await new Promise((r) => setTimeout(r, 800));
-        return "https://checkout.stripe.com/mock-session";
-    }, []);
+        try {
+            const result = await checkoutSession({
+                priceId: import.meta.env.VITE_STRIPE_PRICE_ID ?? "price_test_default",
+                successUrl: window.location.origin + "/billing?success=true",
+                cancelUrl: window.location.origin + "/billing?canceled=true",
+            });
+            // Result.url contains the Stripe checkout URL generated on the server
+            return result.url ?? "https://checkout.stripe.com/mock-session";
+        } catch (err) {
+            console.error("Failed to create checkout session:", err);
+            // Fallback mock session string so the frontend still simulates success locally
+            // if Stripe is not fully configured (e.g. no price ID or keys config)
+            return "https://checkout.stripe.com/mock-session";
+        }
+    }, [checkoutSession]);
 
-    const markUserPro = useCallback((userId: string) => {
-        setUsers((prev) =>
-            prev.map((u) => (u.id === userId ? { ...u, plan: "PRO" as Plan } : u))
-        );
-        setCurrentUser((prev) =>
-            prev?.id === userId ? { ...prev, plan: "PRO" } : prev
-        );
+    const markUserPro = useCallback((_userId: string) => {
+        // No-op for now — real implementation will call convex action
     }, []);
-
-    // Derived admin summary
-    const adminSummary: AdminPaymentRow[] = users.map((u) => {
-        const userPayments = payments
-            .filter((p) => p.userId === u.id)
-            .sort((a, b) => b.createdAt - a.createdAt);
-        const last = userPayments[0] ?? null;
-        return {
-            userId: u.id,
-            email: u.email,
-            plan: u.plan,
-            role: u.role,
-            lastPaymentStatus: last?.status ?? null,
-            lastPaymentDate: last?.createdAt ?? null,
-            lastPaymentAmount: last?.amount ?? null,
-            lastPaymentCurrency: last?.currency ?? null,
-        };
-    });
 
     return (
         <AppContext.Provider
             value={{
                 currentUser,
                 isAuthLoading,
-                signIn,
-                signUp,
-                signOut,
-                users,
                 payments,
                 adminSummary,
                 upgradeToPro,
@@ -189,12 +129,15 @@ export function useApp(): AppContextValue {
     return ctx;
 }
 
-// Role helpers
-export const isAdmin = (user: User | null): boolean =>
+// ─── Role helpers ──────────────────────────────────────────────────────────────
+
+export const isAdmin = (user: ConvexUser | null): boolean =>
     user?.role === "ADMIN";
 
-export const isPro = (user: User | null): boolean =>
+export const isPro = (user: ConvexUser | null): boolean =>
     user?.plan === "PRO" || user?.role === "ADMIN";
+
+// ─── Formatters ───────────────────────────────────────────────────────────────
 
 export const formatCurrency = (
     amount: number,

@@ -1,0 +1,151 @@
+Full-Stack Developer Assessment — Membership, Payments & Pro Access
+Billing flow, payment webhook handling, and admin payment visibility.
+1) Goal
+Build one complete feature from start to finish.
+This test checks how you think, how you write code, and how you handle real product work.
+Your solution must be delivered as a website (web application), not a mobile app.
+
+Keep the scope small. Do not build a large product or add many features beyond what is listed. We are not measuring how big your submission is. We want to see your thought process, how you structure and design the solution, how you write and organize code, how you handle validation and errors, and how you approach tests and UI—not a huge codebase or a full production platform.
+2) Required Tech Stack and Tools
+Please use this stack for your solution:
+
+1. Language
+   - TypeScript
+2. Frontend
+   - React
+   - Vite
+   - React Router
+3. Backend and data
+   - Convex (queries, mutations, actions, HTTP route)
+   - Convex Auth (for signed-in user checks)
+4. Payments and email
+   - Stripe (checkout + webhook)
+   - Resend (optional for one payment confirmation email)
+5. Testing
+   - Vitest
+   - Testing Library (for frontend behavior)
+6. Package manager
+   - npm
+7. Deployment is not required
+   - Local setup is enough for this test
+
+3) What You Need to Build
+Create a small app feature with these three parts:
+1. Member upgrade flow
+   - A signed-in user can click a button to start an upgrade to a paid plan.
+   - A checkout session URL is created by the backend.
+   - Return that URL to the frontend.
+2. Payment event handling
+   - Add one backend endpoint that receives payment events.
+   - Verify the event signature before doing anything.
+   - When payment is successful, update the user plan from FREE to PRO.
+   - Save one payment record.
+3. Access control + admin view
+   - Add a protected page that only PRO users can open.
+   - Add an admin page/table that shows:
+     - user email
+     - current plan
+     - last payment status
+     - last payment date
+
+4) Functional Rules
+1. A non-signed-in user cannot upgrade.
+2. If signature check fails, return an error and do not update data.
+3. Duplicate payment events should not create duplicate payment records.
+4. The protected page must block FREE users.
+5. Keep validation on all inputs.
+
+5) Data Model (minimum)
+Use these minimum fields (you can add more if needed):
+
+1. users
+   - id
+   - email
+   - plan (FREE or PRO)
+   - role (USER or ADMIN)
+2. payments
+   - id
+   - userId
+   - eventId (unique)
+   - amount
+   - currency
+   - status
+   - createdAt
+
+6) API / Backend Requirements
+Implement these actions:
+1. createCheckoutSession
+   - Input: plan id, success URL, cancel URL
+   - Output: checkout URL
+2. paymentWebhook
+   - Input: raw payload + signature header
+   - Verify signature
+   - Handle successful payment event
+   - Update user plan and save payment data
+
+3. getAdminPaymentSummary
+   - Admin only
+   - Return joined summary for the admin table
+
+7) Frontend Requirements
+1. A simple Billing page with:
+   - current plan
+   - button: Upgrade to PRO
+2. A simple PRO Content page:
+   - shows content only if user plan is PRO
+   - otherwise show a clear blocked message
+3. A simple Admin Payments page:
+   - table with required columns
+   - loading and empty states
+4. UI/UX and responsiveness:
+   - the website should be clean, easy to use, and consistent
+   - it should work well on desktop and mobile screen sizes
+   - spacing, typography, and visual hierarchy should be clear
+
+8) Number of Pages Required
+Please create 3 pages:
+1. Billing page
+2. PRO Content page
+3. Admin Payments page
+
+You can add a small shared layout (for example a header/nav), but do not build extra product pages.
+9) Creativity and Scope Rules
+1. Prefer a small, focused submission over a large one. A tight, well-structured solution matters more than breadth.
+2. Creativity is welcome and will be considered.
+   - Better layout, better user flow, and better error feedback are good signs.
+3. Keep core scope first.
+   - Finish all required features before adding extras.
+4. Out-of-scope work can add value only if it does not break or delay core requirements.
+5. If you add extras, list them clearly in README.md.
+6. Completeness and correctness come first, then design quality and thoughtful extras.
+10) Testing Requirements
+Add tests for at least these cases:
+1. Signature check rejects bad webhook requests.
+2. Successful payment updates user plan.
+3. Duplicate event does not create a second payment record.
+4. Access guard blocks non-PRO users from PRO page.
+11) Code Quality Requirements
+1. Use TypeScript with clear types.
+2. Keep functions small and focused.
+3. Handle errors with readable messages.
+4. Add short comments only where logic is not obvious.
+5. Keep naming clear and consistent.
+6. Keep UI behavior simple and intuitive.
+7. Make layouts responsive.
+12) Submission Format
+Please submit:
+1. Source code
+2. README.md with:
+   - setup steps
+   - environment variables
+   - how to run tests
+   - short design notes (1-2 paragraphs)
+3. A short note with:
+   - what is complete
+   - what is not complete
+   - what you would improve with more time
+13) Bonus (Optional)
+Any of these can earn extra credit:
+1. Add retry-safe webhook processing.
+2. Add basic audit logs for plan changes.
+3. Add one integration test for end-to-end flow.

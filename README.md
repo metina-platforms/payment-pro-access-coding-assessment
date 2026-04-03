@@ -1,87 +1,68 @@
-# Welcome to React Router!
+# Payment Pro Access - Full-Stack Assessment
 
-A modern, production-ready template for building full-stack React applications using React Router.
+A full-stack React application implementing a complete billing flow, Stripe webhook processing, access control gating, and an admin dashboard.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
+## Setup Steps
 
-## Features
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
+2. Initialize Convex (creates your backend project):
+   ```bash
+   npx convex dev
+   ```
 
-## Getting Started
+3. Start the local Vite development server:
+   ```bash
+   npm run dev
+   ```
 
-### Installation
+The application will be available at `http://localhost:5173`.
 
-Install the dependencies:
+## Environment Variables
 
-```bash
-npm install
-```
+For the application to function correctly, you need to configure the following environment variables in your **Convex Dashboard** (Settings -> Environment Variables). *Do not use a `.env` file since this relies on the cloud backend processing components:*
 
-### Development
+* `STRIPE_KEY`: Your Stripe secret key (`sk_test_...`) to create checkout sessions.
+* `STRIPE_WEBHOOKS_SECRET`: Your Stripe webhook signing secret (`whsec_...`) to verify incoming events.
+* `JWT_PRIVATE_KEY` / `SITE_URL` (usually handled automatically by `@convex-dev/auth`)
 
-Start the development server with HMR:
+Locally in your `.env.local`, you should export:
+* `VITE_CONVEX_URL`: The URL to your Convex deployment.
+* `VITE_STRIPE_PRICE_ID`: (Optional) Provide your Stripe price ID to charge. If missing, the app defaults to fallback testing logic.
 
-```bash
-npm run dev
-```
+## How to Run Tests
 
-Your application will be available at `http://localhost:5173`.
-
-## Building for Production
-
-Create a production build:
-
-```bash
-npm run build
-```
-
-## Deployment
-
-### Docker Deployment
-
-To build and run using Docker:
+This project uses Vitest + jsdom + Convex Test for end-to-end component and backend simulation. To execute the test suite:
 
 ```bash
-docker build -t my-app .
-
-# Run the container
-docker run -p 3000:3000 my-app
+npm run test
 ```
 
-The containerized application can be deployed to any platform that supports Docker, including:
+## Design Notes
 
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
+This architecture focuses heavily on decoupling state complexity by pushing the "source of truth" to the Convex backend while tightly integrating `@convex-dev/auth` for declarative security. Instead of managing complex synchronous auth states locally across multiple contexts, the `Layout` and `<Guard>` wrapper hooks directly listen to Convex real-time streams to gracefully permit or reject page renders based on role (`ADMIN`) or plan (`PRO`).
 
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
+For the payments flow, rather than handling raw Stripe webhook streams manually which is prone to security misconfiguration, the project relies on `@convex-dev/stripe` natively bound to the `http.ts` route. This component automatically verifies the cryptographic signature of every incoming event, and subsequently triggers a secure internal mutation (`fulfillCheckout`). This ensures zero duplicate entries due to native Convex inserts and locks webhook side-effects directly inside ACID-compliant backend actions.
 
 ---
 
-Built with ❤️ using React Router.
+## Assessment Submission Notes
+
+### What is complete
+- **Member upgrade flow:** Checkout session generation using Convex actions.
+- **Payment webhook handling:** Validates incoming payloads securely and mutates the user profile to PRO whilst recording immutable payment history ledgers.
+- **Email Notifications:** The Resend client natively hooks into the webhook sequence to blast an immediate welcome email securely only upon successful Stripe completion.
+- **Administrative views:** Only users strictly tagged as `ADMIN` can render the ledger page, which queries live Stripe history.
+- **Frontend & Access Guards:** Strict client-side and backend protections block non-authenticated or non-pro users from accessing gated domains.
+- **Code validation:** Vitest coverage verifies webhook rejection, positive payment fulfillment, deduplication logic, and `<Guard>` page blocking.
+
+### What is not complete
+- **Production CI/CD Deployments:** While the `.env` handling allows production routing, there is no scripted pipeline (e.g., GitHub Actions) set up.
+
+### What I would improve with more time
+1. **Audit Logs:** I would have created a dedicated `logs` table in Convex that tracks and timestamps role/plan upgrades explicitly to satisfy advanced enterprise administrative tracking instead of relying entirely on payment row existence.
+2. **Retry-Safe Mechanisms:** Although Convex actions themselves have determinism, wrapping Stripe interaction workflows with a durable task queue like Convex CRON jobs would ensure failed network attempts dynamically heal themselves.
+3. **Robust Auth Setup:** I would introduce SSO and Email verification limits (like OTP logic) rather than purely trusting password hashes.

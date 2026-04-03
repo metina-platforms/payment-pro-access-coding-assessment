@@ -1,9 +1,10 @@
 "use node";
 
 import { action } from "./_generated/server";
-import { components } from "./_generated/api";
+import { components, api } from "./_generated/api";
 import { StripeSubscriptions } from "@convex-dev/stripe";
 import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 const stripeClient = new StripeSubscriptions(components.stripe, {});
 
@@ -18,22 +19,27 @@ export const createCheckoutSession = action({
     url: v.union(v.string(), v.null()),
   }),
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+
+    // Retrieve email from Convex via internal query to get user details
+    const user = await ctx.runQuery(api.paymentsDb.getCurrentUser);
+    if (!user) throw new Error("User record not found");
 
     const customer = await stripeClient.getOrCreateCustomer(ctx, {
-      userId: identity.tokenIdentifier,
-      email: identity.email,
-      name: identity.name,
+      userId: userId,
+      email: user.email,
+      name: user.email,
     });
 
     return await stripeClient.createCheckoutSession(ctx, {
       priceId: args.priceId,
       customerId: customer.customerId,
       mode: "subscription",
+      metadata: { userId: userId },
       successUrl: args.successUrl,
       cancelUrl: args.cancelUrl,
-      subscriptionMetadata: { userId: identity.tokenIdentifier },
+      subscriptionMetadata: { userId: userId },
     });
   },
 });

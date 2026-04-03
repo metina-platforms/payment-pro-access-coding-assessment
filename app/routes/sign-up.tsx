@@ -1,46 +1,20 @@
-import React, { useState, type FormEvent } from "react";
+import React, { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { useApp } from "../../lib/AppContext";
-import { Button, Input, Card } from "../../components/ui";
-
-function AuthShell({
-    title,
-    subtitle,
-    children,
-}: {
-    title: string;
-    subtitle: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-            <div className="w-full max-w-sm">
-                {/* Glow */}
-                <div className="absolute pointer-events-none w-72 h-72 rounded-full bg-coal-orange/10 blur-3xl -translate-x-1/2 left-1/2 -translate-y-1/2 top-1/2" />
-
-                <Card className="p-8 flex flex-col gap-6 relative">
-                    {/* Logo */}
-                    <div className="text-center">
-                        <Link
-                            to="/"
-                            className="text-3xl font-black text-coal-ink tracking-tight"
-                        >
-                            coal
-                        </Link>
-                        <h1 className="mt-4 text-lg font-bold text-coal-ink">{title}</h1>
-                        <p className="text-sm text-coal-muted mt-1">{subtitle}</p>
-                    </div>
-
-                    {children}
-                </Card>
-            </div>
-        </div>
-    );
-}
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useConvexAuth } from "convex/react";
+import { AuthShell } from "../../components/AuthShell";
+import { Button, Input } from "../../components/ui";
 
 export default function SignUpPage() {
-    const { signUp } = useApp();
+    const { signIn } = useAuthActions();
+    const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (!isAuthLoading && isAuthenticated) {
+            navigate("/billing");
+        }
+    }, [isAuthLoading, isAuthenticated, navigate]);
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -48,80 +22,108 @@ export default function SignUpPage() {
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async (e: FormEvent) => {
-        e.preventDefault();
+    const handleSubmit = async (event: FormEvent) => {
+        event.preventDefault();
 
-        if (!email.trim()) return setError("Email is required.");
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-            return setError("Enter a valid email address.");
-        if (password.length < 6)
-            return setError("Password must be at least 6 characters.");
-        if (password !== confirm)
-            return setError("Passwords do not match.");
+        if (!email.trim()) {
+            setError("Enter an email address to create the account.");
+            return;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            setError("Enter a valid email address.");
+            return;
+        }
+
+        if (password.length < 8) {
+            setError("Use at least 8 characters for the password.");
+            return;
+        }
+
+        if (password !== confirm) {
+            setError("Make sure the password confirmation matches.");
+            return;
+        }
 
         setError(null);
         setLoading(true);
+
         try {
-            await signUp(email, password);
+            await signIn("password", { email, password, flow: "signUp" });
             navigate("/billing");
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Sign up failed.");
+            setError(err instanceof Error ? err.message : "Sign up failed. Try again.");
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <AuthShell title="Create your account" subtitle="Start accepting payments in minutes">
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <AuthShell
+            eyebrow="New Account"
+            title="Create Your Account"
+            subtitle="Start with the free plan, then upgrade to PRO when you want the gated workspace and advanced payment modules."
+            asideTitle="Launch into billing and protected access from a single sign-up flow."
+            asideCopy="The UI keeps the first-run experience clean while still making room for plan details, payment history, and admin-level visibility once the account is created."
+            bulletPoints={[
+                "Free users can explore checkout and billing without unlocking PRO content.",
+                "Upgrading later reveals the protected modules without a separate app shell.",
+                "The same account context powers the member and admin experiences.",
+            ]}
+        >
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
                 <Input
                     label="Email"
+                    name="email"
                     type="email"
                     placeholder="you@example.com"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(event) => setEmail(event.target.value)}
                     autoComplete="email"
-                    autoFocus
                 />
+
                 <Input
                     label="Password"
+                    name="password"
                     type="password"
-                    placeholder="Min. 6 characters"
+                    placeholder="Use at least 8 characters"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(event) => setPassword(event.target.value)}
                     autoComplete="new-password"
                 />
+
                 <Input
-                    label="Confirm password"
+                    label="Confirm Password"
+                    name="confirmPassword"
                     type="password"
-                    placeholder="Repeat password"
+                    placeholder="Repeat the password"
                     value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
+                    onChange={(event) => setConfirm(event.target.value)}
                     autoComplete="new-password"
                 />
 
                 {error && (
-                    <p className="text-xs text-red-500 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+                    <p
+                        role="status"
+                        aria-live="polite"
+                        className="rounded-[20px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+                    >
                         {error}
                     </p>
                 )}
 
-                <Button type="submit" size="lg" loading={loading} className="w-full mt-1">
-                    Get started →
+                <Button type="submit" size="lg" loading={loading} className="w-full">
+                    {loading ? "Creating Account" : "Create Account"}
                 </Button>
 
-                <p className="text-xs text-coal-muted text-center">
+                <p className="text-center text-sm text-coal-muted">
                     Already have an account?{" "}
                     <Link
                         to="/sign-in"
-                        className="text-coal-ink font-semibold underline underline-offset-2"
+                        className="font-semibold text-coal-ink underline underline-offset-4"
                     >
                         Sign in
                     </Link>
-                </p>
-
-                <p className="text-[11px] text-coal-muted text-center">
-                    Email · Google · Apple · Passkey — no wallet required to sign in
                 </p>
             </form>
         </AuthShell>

@@ -1,17 +1,31 @@
 import React from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+    ArrowRight,
+    ChartColumn,
+    CircleDollarSign,
+    Crown,
+    LockKeyhole,
+    ShieldCheck,
+} from "lucide-react";
 import { Link } from "react-router";
-import { useApp, isPro } from "../../lib/AppContext";
-import { Button, Card, Badge } from "../../components/ui";
+import { isPro, useApp } from "../../lib/AppContext";
+import { Reveal } from "../../components/motion";
+import { Badge, Card, buttonClassName } from "../../components/ui";
 import { Guard } from "../../components/Layout";
 
-// ─── Simulated PRO content sections ──────────────────────────────────────────
-
-const PRO_MODULES = [
+const PRO_MODULES: Array<{
+    icon: LucideIcon;
+    title: string;
+    description: string;
+    tag: string;
+    snippet: string;
+}> = [
     {
-        icon: "⚡",
+        icon: CircleDollarSign,
         title: "Revenue Splits",
         description:
-            "Configure automatic multi-party payouts once. Funds split instantly between platform, creator, partner, and DAO.",
+            "Define multi-party payouts once and let the platform allocate funds across the accounts that participate in each charge.",
         tag: "Payments",
         snippet: `// convex/actions/createSplit.ts
 await stripe.transfers.create({
@@ -21,187 +35,203 @@ await stripe.transfers.create({
 });`,
     },
     {
-        icon: "🔒",
-        title: "x402 HTTP Paywalls",
+        icon: LockKeyhole,
+        title: "Protected HTTP Paywalls",
         description:
-            "Gate any HTTP resource with a single response header. Charge per-request without building a full checkout flow.",
+            "Gate premium resources behind payment-aware routes without rebuilding the entire checkout path for every endpoint.",
         tag: "API",
         snippet: `// Any route handler
-res.setHeader("WWW-Authenticate",
-  'Bearer realm="coal", scope="pro"');
+res.setHeader(
+  "WWW-Authenticate",
+  'Bearer realm="coal", scope="pro"'
+);
 res.status(402).json({ error: "Payment required" });`,
     },
     {
-        icon: "📈",
+        icon: ChartColumn,
         title: "Advanced Analytics",
         description:
-            "Real-time revenue dashboard with CSV export, cohort analysis, and churn prediction — all in one pane.",
+            "Inspect revenue behavior, export charge data, and surface billing patterns that would otherwise stay buried in logs.",
         tag: "Analytics",
         snippet: `// convex/queries/analytics.ts
 export const revenueByMonth = query(async ({ db }) => {
-  return db.query("payments")
-    .filter(q => q.eq(q.field("status"), "succeeded"))
+  return db
+    .query("payments")
+    .filter((q) => q.eq(q.field("status"), "succeeded"))
     .collect();
 });`,
     },
 ];
 
-// ─── Component ────────────────────────────────────────────────────────────────
+const PRO_METRICS: Array<{ label: string; value: string; icon: LucideIcon }> = [
+    { label: "Revenue MTD", value: "$1,247", icon: CircleDollarSign },
+    { label: "Protected Routes", value: "3", icon: LockKeyhole },
+    { label: "Average Order", value: "$29", icon: Crown },
+    { label: "Churn Signal", value: "2.1%", icon: ChartColumn },
+];
 
 export default function ProContentPage() {
-    const { currentUser } = useApp();
+    const { currentUser, isAuthLoading } = useApp();
     const userIsPro = isPro(currentUser);
+
+    if (isAuthLoading) {
+        return (
+            <div className="flex min-h-[60vh] items-center justify-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-coal-gray-200 bg-white/75">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-coal-orange border-t-transparent" />
+                </div>
+            </div>
+        );
+    }
 
     return (
         <Guard requiresAuth>
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 flex flex-col gap-10">
-                {/* Header */}
-                <div className="flex items-start justify-between gap-4 flex-wrap">
-                    <div>
-                        <div className="flex items-center gap-2 mb-2">
-                            <Badge variant="pro">PRO</Badge>
-                            <span className="text-xs text-coal-muted font-medium">exclusive</span>
-                        </div>
-                        <h1 className="text-3xl font-black text-coal-ink tracking-tight">
-                            PRO Content
-                        </h1>
-                        <p className="text-coal-muted mt-1">
-                            Advanced integrations and modules available on the PRO plan.
-                        </p>
-                    </div>
-                    {userIsPro && (
-                        <div className="flex items-center gap-2 px-3 py-2 rounded-full bg-emerald-50 border border-emerald-200">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span className="text-xs font-semibold text-emerald-700">
-                                PRO access active
-                            </span>
-                        </div>
-                    )}
-                </div>
+            <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6">
+                <Reveal>
+                    <Card glow className="relative overflow-hidden p-6 sm:p-8">
+                        <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-coal-orange/60 to-transparent" />
 
-                {!userIsPro ? (
-                    /* ── Blocked state ── */
-                    <Card className="p-12 flex flex-col items-center text-center gap-6">
-                        <div className="w-20 h-20 rounded-2xl bg-coal-gray-100 flex items-center justify-center">
-                            <svg
-                                width="36"
-                                height="36"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="#9ca3af"
-                                strokeWidth="2"
-                            >
-                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                                <path d="M7 11V7a5 5 0 0110 0v4" />
-                            </svg>
-                        </div>
-
-                        <div>
-                            <h2 className="text-xl font-bold text-coal-ink">
-                                PRO plan required
-                            </h2>
-                            <p className="text-sm text-coal-muted mt-2 max-w-sm">
-                                This content is exclusively available to PRO subscribers.
-                                Upgrade now to unlock revenue splits, HTTP paywalls, advanced
-                                analytics, and more.
-                            </p>
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row items-center gap-3">
-                            <Link to="/billing">
-                                <Button size="lg">Upgrade to PRO — $29/mo →</Button>
-                            </Link>
-                            <Link to="/billing">
-                                <Button variant="secondary" size="lg">
-                                    Compare plans
-                                </Button>
-                            </Link>
-                        </div>
-
-                        {/* Blurred preview */}
-                        <div className="w-full mt-4 relative select-none pointer-events-none">
-                            <div className="absolute inset-0 z-10 flex items-center justify-center">
-                                <span className="px-4 py-2 rounded-full bg-coal-ink/80 text-white text-xs font-semibold backdrop-blur-sm">
-                                    🔒 Upgrade to preview
-                                </span>
+                        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                            <div className="max-w-2xl">
+                                <div className="flex flex-wrap gap-2">
+                                    <Badge variant="pro">
+                                        <Crown className="h-3.5 w-3.5" />
+                                        PRO
+                                    </Badge>
+                                    <Badge variant="neutral">
+                                        <ShieldCheck className="h-3.5 w-3.5" />
+                                        Protected Workspace
+                                    </Badge>
+                                </div>
+                                <h1 className="mt-5 text-4xl font-semibold text-coal-ink sm:text-5xl">
+                                    Advanced payment modules stay behind the paid access layer.
+                                </h1>
+                                <p className="mt-4 text-sm leading-7 text-coal-muted">
+                                    This area shows the higher-value workflows that only appear once the
+                                    account qualifies for the PRO plan.
+                                </p>
                             </div>
-                            <div className="blur-sm opacity-50">
-                                <CodeSnippet code={PRO_MODULES[0].snippet} tag={PRO_MODULES[0].tag} />
+
+                            <div className="flex flex-wrap gap-2">
+                                <Badge variant={userIsPro ? "success" : "pending"}>
+                                    {userIsPro ? "Access Active" : "Upgrade Required"}
+                                </Badge>
                             </div>
                         </div>
-                    </Card>
-                ) : (
-                    /* ── PRO content ── */
-                    <>
-                        <div className="grid grid-cols-1 gap-6">
-                            {PRO_MODULES.map((mod) => (
-                                <Card key={mod.title} className="overflow-hidden">
-                                    <div className="p-6 flex flex-col sm:flex-row gap-6">
-                                        <div className="flex flex-col gap-3 flex-1">
-                                            <div className="flex items-center gap-3">
-                                                <span className="text-2xl">{mod.icon}</span>
-                                                <div>
-                                                    <h3 className="font-bold text-coal-ink">{mod.title}</h3>
-                                                    <Badge variant="neutral">{mod.tag}</Badge>
-                                                </div>
-                                            </div>
-                                            <p className="text-sm text-coal-muted leading-relaxed">
-                                                {mod.description}
-                                            </p>
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <CodeSnippet code={mod.snippet} tag={mod.tag} />
-                                        </div>
-                                    </div>
-                                </Card>
+
+                        <div className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            {PRO_METRICS.map((metric, index) => (
+                                <Reveal
+                                    key={metric.label}
+                                    delay={0.08 + index * 0.06}
+                                    className="rounded-[24px] border border-coal-gray-200 bg-white/76 p-5"
+                                >
+                                    <metric.icon className="h-4.5 w-4.5 text-coal-orange-strong" />
+                                    <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                        {metric.label}
+                                    </p>
+                                    <p className="mt-3 text-2xl font-semibold text-coal-ink tabular-nums">
+                                        {metric.value}
+                                    </p>
+                                </Reveal>
                             ))}
                         </div>
+                    </Card>
+                </Reveal>
 
-                        {/* Metrics strip */}
-                        <Card className="p-6">
-                            <h2 className="text-sm font-bold text-coal-ink mb-5 uppercase tracking-widest">
-                                Your PRO stats
+                {!userIsPro ? (
+                    <Reveal delay={0.08}>
+                        <Card className="relative overflow-hidden p-8 text-center sm:p-10">
+                            <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-coal-orange/60 to-transparent" />
+                            <div
+                                aria-hidden="true"
+                                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-coal-gray-100 text-coal-ink"
+                            >
+                                <LockKeyhole className="h-7 w-7" />
+                            </div>
+
+                            <h2 className="mt-6 text-3xl font-semibold text-coal-ink">
+                                Upgrade this account to unlock the protected modules.
                             </h2>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                {[
-                                    { label: "Revenue (MTD)", value: "$1,247.00" },
-                                    { label: "Payments", value: "43" },
-                                    { label: "Avg. value", value: "$29.00" },
-                                    { label: "Churn rate", value: "2.1%" },
-                                ].map((s) => (
-                                    <div key={s.label} className="flex flex-col gap-1">
-                                        <span className="text-2xl font-black text-coal-ink">
-                                            {s.value}
-                                        </span>
-                                        <span className="text-xs text-coal-muted">{s.label}</span>
-                                    </div>
-                                ))}
+                            <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-coal-muted">
+                                Revenue splits, protected paywalls, and analytics previews are reserved
+                                for paid accounts so the entitlement logic has a concrete UI to gate.
+                            </p>
+
+                            <div className="mt-8 flex flex-wrap justify-center gap-3">
+                                <Link to="/billing" className={buttonClassName({ size: "lg" })}>
+                                    Upgrade to PRO
+                                    <ArrowRight className="h-4 w-4" />
+                                </Link>
+                                <Link
+                                    to="/billing"
+                                    className={buttonClassName({
+                                        variant: "secondary",
+                                        size: "lg",
+                                    })}
+                                >
+                                    Compare Plans
+                                </Link>
+                            </div>
+
+                            <div className="mt-8">
+                                <div className="pointer-events-none select-none rounded-[28px] border border-coal-gray-200 bg-white/70 p-5 opacity-60 blur-[1px]">
+                                    <CodeSnippet code={PRO_MODULES[0].snippet} tag={PRO_MODULES[0].tag} />
+                                </div>
                             </div>
                         </Card>
-                    </>
+                    </Reveal>
+                ) : (
+                    <div className="grid gap-4">
+                        {PRO_MODULES.map((module, index) => (
+                            <Reveal key={module.title} delay={index * 0.08}>
+                                <Card className="overflow-hidden p-6 sm:p-7">
+                                    <div className="grid gap-6 lg:grid-cols-[0.92fr_1.08fr] lg:items-start">
+                                        <div>
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-coal-ink text-white">
+                                                    <module.icon className="h-5 w-5" />
+                                                </span>
+                                                <div>
+                                                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-orange-strong">
+                                                        {module.tag}
+                                                    </p>
+                                                    <h2 className="mt-2 text-3xl font-semibold text-coal-ink">
+                                                        {module.title}
+                                                    </h2>
+                                                </div>
+                                            </div>
+                                            <p className="mt-4 text-sm leading-7 text-coal-muted">
+                                                {module.description}
+                                            </p>
+                                        </div>
+                                        <CodeSnippet code={module.snippet} tag={module.tag} />
+                                    </div>
+                                </Card>
+                            </Reveal>
+                        ))}
+                    </div>
                 )}
             </div>
         </Guard>
     );
 }
 
-// ─── Code block sub-component ─────────────────────────────────────────────────
-
 function CodeSnippet({ code, tag }: { code: string; tag: string }) {
     return (
-        <div className="rounded-xl bg-coal-ink overflow-hidden text-left">
-            <div className="px-4 py-2 border-b border-white/10 flex items-center gap-2">
-                <div className="flex gap-1">
-                    {["bg-red-400/60", "bg-yellow-400/60", "bg-green-400/60"].map((c) => (
-                        <span key={c} className={`w-2 h-2 rounded-full ${c}`} />
+        <div className="overflow-hidden rounded-[24px] bg-coal-ink text-left text-white">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                <div className="flex gap-1.5">
+                    {["bg-red-400/70", "bg-yellow-400/70", "bg-green-400/70"].map((color) => (
+                        <span key={color} className={`h-2.5 w-2.5 rounded-full ${color}`} />
                     ))}
                 </div>
-                <span className="text-[10px] text-white/40 font-mono ml-auto">
-                    {tag.toLowerCase()}
+                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                    {tag}
                 </span>
             </div>
-            <pre className="px-4 py-4 text-[11px] leading-relaxed font-mono text-white/80 overflow-x-auto whitespace-pre">
-                {code}
+            <pre className="overflow-x-auto px-4 py-4 text-[12px] leading-7 text-white/80">
+                <code>{code}</code>
             </pre>
         </div>
     );

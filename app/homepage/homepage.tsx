@@ -1,207 +1,405 @@
 import React from "react";
-import { useApp, isPro } from "../../lib/AppContext";
-import { Button, Card } from "../../components/ui";
+import type { LucideIcon } from "lucide-react";
+import {
+    ArrowRight,
+    BadgeCheck,
+    ChartColumn,
+    CreditCard,
+    LayoutDashboard,
+    LockKeyhole,
+    ShieldCheck,
+    Sparkles,
+} from "lucide-react";
 import { Link } from "react-router";
+import { isAdmin, isPro, useApp } from "../../lib/AppContext";
+import { Reveal } from "../../components/motion";
+import { Badge, Button, Card, buttonClassName } from "../../components/ui";
 
-const features = [
+const FEATURE_CARDS: Array<{
+    label: string;
+    title: string;
+    description: string;
+    icon: LucideIcon;
+}> = [
+        {
+            label: "01",
+            title: "Server-Created Checkout",
+            description:
+                "Checkout sessions are created on the server, so the client only redirects after the billing contract is ready.",
+            icon: CreditCard,
+        },
+        {
+            label: "02",
+            title: "Webhook-Driven Access",
+            description:
+                "Payment events update entitlements through verified webhooks before content becomes available.",
+            icon: ShieldCheck,
+        },
+        {
+            label: "03",
+            title: "Plan-Gated Routes",
+            description:
+                "Protected pages stay hidden behind auth and plan checks, with clear upgrade paths when access is missing.",
+            icon: LockKeyhole,
+        },
+        {
+            label: "04",
+            title: "Admin Reporting",
+            description:
+                "Operators can inspect account plans, payment status, and recent activity from a single workspace.",
+            icon: LayoutDashboard,
+        },
+    ];
+
+const SYSTEM_SIGNALS: Array<{ label: string; value: string; icon: LucideIcon }> = [
+    { label: "Auth Sync", value: "Convex Live", icon: ShieldCheck },
+    { label: "Checkout", value: "Stripe Ready", icon: CreditCard },
+    { label: "Entitlements", value: "Webhook Backed", icon: BadgeCheck },
+    { label: "Admin View", value: "Audit Friendly", icon: LayoutDashboard },
+];
+
+const ACTIVITY_FEED: Array<{ title: string; detail: string; icon: LucideIcon }> = [
     {
-        icon: "⚡",
-        title: "Instant checkout",
-        desc: "Stripe-powered sessions created server-side. Redirect your user in one step.",
+        title: "Checkout session created",
+        detail: "Server action prepares a Stripe session for the billing route.",
+        icon: CreditCard,
     },
     {
-        icon: "🔒",
         title: "Webhook verified",
-        desc: "Every payment event is signature-verified before any data is touched.",
+        detail: "Signature checks complete before payment data is written.",
+        icon: ShieldCheck,
     },
     {
-        icon: "🛡️",
-        title: "Access control",
-        desc: "Pages and API routes are gated per plan. FREE users see nothing they shouldn't.",
-    },
-    {
-        icon: "📊",
-        title: "Admin visibility",
-        desc: "Real-time payment summary for every user, right in your dashboard.",
+        title: "PRO route unlocked",
+        detail: "Plan checks update the workspace after payment confirmation.",
+        icon: LockKeyhole,
     },
 ];
 
+const WORKFLOW_STEPS: Array<{
+    step: string;
+    title: string;
+    description: string;
+    icon: LucideIcon;
+}> = [
+        {
+            step: "Step 1",
+            title: "Authenticate the account",
+            description:
+                "Convex Auth hydrates the session, fetches the current user, and gives the UI the plan context it needs.",
+            icon: ShieldCheck,
+        },
+        {
+            step: "Step 2",
+            title: "Create the checkout",
+            description:
+                "The billing screen triggers a server action that returns a Stripe checkout URL instead of building payment state in the browser.",
+            icon: CreditCard,
+        },
+        {
+            step: "Step 3",
+            title: "Unlock protected surfaces",
+            description:
+                "Once payment status updates, PRO routes and admin insights reflect the latest access state without a separate sync layer.",
+            icon: Sparkles,
+        },
+    ];
+
 export default function HomePage() {
-    const { currentUser } = useApp();
+    const { currentUser, isAuthLoading } = useApp();
+    const userIsPro = isPro(currentUser);
+    const userIsAdmin = isAdmin(currentUser);
+
+    const statusLabel = isAuthLoading
+        ? "Checking Session"
+        : currentUser
+            ? userIsPro
+                ? "PRO Access"
+                : "Free Access"
+            : "Public Demo";
 
     return (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            {/* Hero */}
-            <section className="pt-20 pb-16 text-center flex flex-col items-center gap-8">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-coal-orange/30 bg-coal-orange/5 text-coal-orange text-xs font-semibold tracking-wider uppercase">
-                    <span className="w-1.5 h-1.5 rounded-full bg-coal-orange animate-pulse" />
-                    Full-stack assessment demo
-                </div>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <section className="grid gap-10 py-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:py-20">
+                <Reveal className="relative">
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-6 top-12 h-40 w-40 rounded-full bg-coal-orange/15 blur-3xl"
+                    />
 
-                <h1 className="text-5xl sm:text-6xl font-black text-coal-ink leading-[1.05] max-w-2xl tracking-tight">
-                    Membership &amp;&nbsp;payments,{" "}
-                    <span className="text-coal-orange">done right.</span>
-                </h1>
+                    <p className="section-kicker">Programmable Commerce</p>
+                    <h1 className="mt-6 text-5xl font-semibold text-coal-ink sm:text-6xl">
+                        Membership, payments, and access in one sharp loop.
+                    </h1>
+                    <p className="mt-5 max-w-xl text-base leading-8 text-coal-muted sm:text-lg">
+                        A single React Router demo that ties together Convex auth, Stripe
+                        checkout sessions, webhook-backed entitlements, and admin reporting.
+                    </p>
 
-                <p className="text-lg text-coal-muted max-w-lg leading-relaxed">
-                    A complete billing flow — Stripe checkout, webhook handling, plan
-                    gating, and admin visibility — all in one tight codebase.
-                </p>
-
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                    {currentUser ? (
-                        <>
-                            <Link to="/billing">
-                                <Button size="lg">View billing →</Button>
-                            </Link>
-                            {isPro(currentUser) && (
-                                <Link to="/pro">
-                                    <Button variant="secondary" size="lg">
-                                        PRO content
-                                    </Button>
+                    <div className="mt-8 flex flex-wrap gap-3">
+                        {isAuthLoading ? (
+                            <Button size="lg" disabled loading>
+                                Loading Account
+                            </Button>
+                        ) : currentUser ? (
+                            <>
+                                <Link to="/billing" className={buttonClassName({ size: "lg" })}>
+                                    Open Billing
+                                    <ArrowRight className="h-4 w-4" />
                                 </Link>
-                            )}
-                        </>
-                    ) : (
-                        <>
-                            <Link to="/sign-up">
-                                <Button size="lg">Get started free</Button>
-                            </Link>
-                            <Link to="/sign-in">
-                                <Button variant="secondary" size="lg">
-                                    Sign in
-                                </Button>
-                            </Link>
-                        </>
-                    )}
-                </div>
+                                {userIsPro && (
+                                    <Link
+                                        to="/pro"
+                                        className={buttonClassName({
+                                            variant: "secondary",
+                                            size: "lg",
+                                        })}
+                                    >
+                                        View PRO Workspace
+                                        <ArrowRight className="h-4 w-4" />
+                                    </Link>
+                                )}
+                                {userIsAdmin && (
+                                    <Link
+                                        to="/admin"
+                                        className={buttonClassName({
+                                            variant: "ghost",
+                                            size: "lg",
+                                        })}
+                                    >
+                                        Open Admin
+                                    </Link>
+                                )}
+                            </>
+                        ) : (
+                            <>
+                                <Link to="/sign-up" className={buttonClassName({ size: "lg" })}>
+                                    Create Account
+                                    <ArrowRight className="h-4 w-4" />
+                                </Link>
+                                <Link
+                                    to="/sign-in"
+                                    className={buttonClassName({
+                                        variant: "secondary",
+                                        size: "lg",
+                                    })}
+                                >
+                                    Sign In
+                                </Link>
+                            </>
+                        )}
+                    </div>
 
-                {/* Mock dashboard card */}
-                <div className="w-full max-w-2xl mt-4 relative">
-                    <div className="absolute -inset-4 bg-gradient-to-b from-coal-orange/5 to-transparent rounded-3xl pointer-events-none" />
-                    <Card className="overflow-hidden">
-                        <div className="px-4 py-3 border-b border-coal-gray-200 flex items-center gap-2">
-                            <div className="flex gap-1.5">
-                                {["bg-red-400", "bg-yellow-400", "bg-green-400"].map((c) => (
-                                    <span key={c} className={`w-2.5 h-2.5 rounded-full ${c}`} />
+                    <div className="mt-8 flex flex-wrap gap-2">
+                        <Badge variant="neutral">
+                            <CreditCard className="h-3.5 w-3.5" />
+                            Stripe Sessions
+                        </Badge>
+                        <Badge variant="neutral">
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            Convex Auth
+                        </Badge>
+                        <Badge variant="neutral">
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Role Guards
+                        </Badge>
+                    </div>
+
+                    <div className="mt-10 grid gap-3 sm:grid-cols-3">
+                        {[
+                            { label: "Routes Guarded", value: "3" },
+                            { label: "Plan Tiers", value: "2" },
+                            { label: "Admin Surface", value: "Live" },
+                        ].map((item, index) => (
+                            <Reveal key={item.label} delay={0.08 + index * 0.06}>
+                                <Card className="p-5">
+                                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                        {item.label}
+                                    </p>
+                                    <p className="mt-3 text-3xl font-semibold text-coal-ink tabular-nums">
+                                        {item.value}
+                                    </p>
+                                </Card>
+                            </Reveal>
+                        ))}
+                    </div>
+                </Reveal>
+
+                <Reveal delay={0.08}>
+                    <Card glow className="relative overflow-hidden p-6 sm:p-8">
+                        <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-coal-orange/60 to-transparent" />
+
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <p className="section-kicker">Live Workspace</p>
+                                <h2 className="mt-4 text-3xl font-semibold text-coal-ink">
+                                    See auth, billing, and access signals in a single view.
+                                </h2>
+                            </div>
+                            <Badge variant={currentUser ? (userIsPro ? "pro" : "free") : "neutral"}>
+                                <Sparkles className="h-3.5 w-3.5" />
+                                {statusLabel}
+                            </Badge>
+                        </div>
+
+                        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                            {SYSTEM_SIGNALS.map((signal, index) => (
+                                <Reveal
+                                    key={signal.label}
+                                    delay={0.14 + index * 0.06}
+                                    className="rounded-[24px] border border-coal-gray-200 bg-white/75 p-4"
+                                >
+                                    <signal.icon className="h-4 w-4 text-coal-orange-strong" />
+                                    <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                        {signal.label}
+                                    </p>
+                                    <p className="mt-2 text-lg font-semibold text-coal-ink">
+                                        {signal.value}
+                                    </p>
+                                </Reveal>
+                            ))}
+                        </div>
+
+                        <div className="mt-6 rounded-[28px] bg-coal-ink px-5 py-5 text-white">
+                            <div className="flex items-center justify-between gap-4">
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">
+                                    Recent Events
+                                </p>
+                                <span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/60">
+                                    Demo Feed
+                                </span>
+                            </div>
+
+                            <div className="mt-4 space-y-4">
+                                {ACTIVITY_FEED.map((item, index) => (
+                                    <Reveal key={item.title} delay={0.12 + index * 0.08} className="flex gap-4">
+                                        <div className="flex flex-col items-center">
+                                            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/6 text-white/80">
+                                                <item.icon className="h-4 w-4" />
+                                            </span>
+                                            {index < ACTIVITY_FEED.length - 1 && (
+                                                <span className="mt-2 h-10 w-px bg-white/10" />
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 pb-2">
+                                            <p className="text-sm font-semibold text-white">{item.title}</p>
+                                            <p className="mt-1 text-sm leading-7 text-white/60">
+                                                {item.detail}
+                                            </p>
+                                        </div>
+                                    </Reveal>
                                 ))}
                             </div>
-                            <span className="text-xs text-coal-muted ml-2 font-mono">
-                                coal — admin payments
-                            </span>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-coal-gray-200">
-                                        {["Email", "Plan", "Last payment", "Date"].map((h) => (
-                                            <th
-                                                key={h}
-                                                className="px-4 py-2.5 text-left text-[11px] font-semibold text-coal-muted uppercase tracking-wider"
-                                            >
-                                                {h}
-                                            </th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {[
-                                        {
-                                            email: "alice@example.com",
-                                            plan: "PRO",
-                                            status: "succeeded",
-                                            date: "Apr 1, 2026",
-                                        },
-                                        {
-                                            email: "bob@example.com",
-                                            plan: "FREE",
-                                            status: "—",
-                                            date: "—",
-                                        },
-                                        {
-                                            email: "carol@example.com",
-                                            plan: "PRO",
-                                            status: "succeeded",
-                                            date: "Apr 2, 2026",
-                                        },
-                                    ].map((row, i) => (
-                                        <tr
-                                            key={i}
-                                            className="border-b border-coal-gray-100 last:border-0 hover:bg-coal-gray-50 transition-colors"
-                                        >
-                                            <td className="px-4 py-3 font-mono text-xs text-coal-ink">
-                                                {row.email}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <span
-                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${row.plan === "PRO"
-                                                        ? "bg-coal-ink text-white"
-                                                        : "bg-coal-gray-100 text-coal-muted"
-                                                        }`}
-                                                >
-                                                    {row.plan}
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                {row.status !== "—" ? (
-                                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
-                                                        {row.status}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-coal-muted text-xs">—</span>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3 text-xs text-coal-muted">
-                                                {row.date}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
                         </div>
                     </Card>
-                </div>
+                </Reveal>
             </section>
 
-            {/* Features */}
-            <section className="py-16">
-                <h2 className="text-2xl font-black text-coal-ink text-center mb-10 tracking-tight">
-                    Everything in the spec, nothing extra.
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {features.map((f) => (
-                        <Card key={f.title} className="p-5 flex flex-col gap-3">
-                            <span className="text-2xl">{f.icon}</span>
-                            <h3 className="font-bold text-coal-ink text-sm">{f.title}</h3>
-                            <p className="text-xs text-coal-muted leading-relaxed">{f.desc}</p>
-                        </Card>
+            <section className="py-8">
+                <Reveal className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p className="section-kicker">Core Surfaces</p>
+                        <h2 className="mt-3 text-3xl font-semibold text-coal-ink">
+                            Everything important is visible without visual clutter.
+                        </h2>
+                    </div>
+                    <p className="max-w-md text-sm leading-7 text-coal-muted">
+
+                    </p>
+                </Reveal>
+
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {FEATURE_CARDS.map((feature, index) => (
+                        <Reveal key={feature.title} delay={index * 0.05}>
+                            <Card className="hairline-top p-6">
+                                <feature.icon className="h-5 w-5 text-coal-orange-strong" />
+                                <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-orange-strong">
+                                    {feature.label}
+                                </p>
+                                <h3 className="mt-4 text-2xl font-semibold text-coal-ink">
+                                    {feature.title}
+                                </h3>
+                                <p className="mt-3 text-sm leading-7 text-coal-muted">
+                                    {feature.description}
+                                </p>
+                            </Card>
+                        </Reveal>
                     ))}
                 </div>
             </section>
 
-            {/* Demo hint */}
-            {!currentUser && (
-                <section className="py-12 border-t border-coal-gray-200">
-                    <Card className="p-8 flex flex-col sm:flex-row items-center gap-6 justify-between">
-                        <div>
-                            <h3 className="font-bold text-coal-ink">Try with a demo account</h3>
-                            <p className="text-sm text-coal-muted mt-1">
-                                Sign in as{" "}
-                                <code className="bg-coal-gray-100 px-1.5 py-0.5 rounded text-xs font-mono">
-                                    alice@example.com
-                                </code>{" "}
-                                (Admin + PRO) or{" "}
-                                <code className="bg-coal-gray-100 px-1.5 py-0.5 rounded text-xs font-mono">
-                                    bob@example.com
-                                </code>{" "}
-                                (FREE). Any password works.
-                            </p>
-                        </div>
-                        <Link to="/sign-in" className="shrink-0">
-                            <Button variant="secondary">Sign in →</Button>
-                        </Link>
+            <section className="grid gap-4 py-14 lg:grid-cols-[0.88fr_1.12fr]">
+                <Reveal>
+                    <Card className="p-6 sm:p-8">
+                        <p className="section-kicker">How It Works</p>
+                        <h2 className="mt-4 text-3xl font-semibold text-coal-ink">
+                            The flow is stitched together end to end.
+                        </h2>
+                        <p className="mt-4 text-sm leading-7 text-coal-muted">
+                            Instead of treating auth, checkout, and entitlements as separate demos,
+                            this project keeps them on the same track so each screen reinforces the next.
+                        </p>
                     </Card>
-                </section>
+                </Reveal>
+
+                <div className="grid gap-4">
+                    {WORKFLOW_STEPS.map((step, index) => (
+                        <Reveal key={step.step} delay={0.06 + index * 0.07}>
+                            <Card className="p-6 sm:p-7">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                    <div>
+                                        <div className="flex items-center gap-3">
+                                            <step.icon className="h-4.5 w-4.5 text-coal-orange-strong" />
+                                            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-coal-orange-strong">
+                                                {step.step}
+                                            </p>
+                                        </div>
+                                        <h3 className="mt-3 text-2xl font-semibold text-coal-ink">
+                                            {step.title}
+                                        </h3>
+                                    </div>
+                                    <span className="rounded-full border border-coal-gray-200 bg-coal-gray-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-coal-muted">
+                                        Product Flow
+                                    </span>
+                                </div>
+                                <p className="mt-4 text-sm leading-7 text-coal-muted">
+                                    {step.description}
+                                </p>
+                            </Card>
+                        </Reveal>
+                    ))}
+                </div>
+            </section>
+
+            {!isAuthLoading && !currentUser && (
+                <Reveal className="pb-12">
+                    <Card className="overflow-hidden p-6 sm:p-8">
+                        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="max-w-2xl">
+                                <p className="section-kicker">Demo Accounts</p>
+                                <h2 className="mt-4 text-3xl font-semibold text-coal-ink">
+                                    Sign in with a seeded user and inspect the whole flow.
+                                </h2>
+                                <p className="mt-3 text-sm leading-7 text-coal-muted">
+                                    Use <code className="rounded bg-coal-gray-100 px-1.5 py-0.5 font-mono text-xs">alice@example.com</code>
+                                    for admin and PRO access, or <code className="rounded bg-coal-gray-100 px-1.5 py-0.5 font-mono text-xs">bob@example.com</code>
+                                    for the free plan. Any password works in the local demo.
+                                </p>
+                            </div>
+
+                            <Link
+                                to="/sign-in"
+                                className={buttonClassName({
+                                    variant: "secondary",
+                                    size: "lg",
+                                })}
+                            >
+                                Use Demo Sign In
+                                <ArrowRight className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    </Card>
+                </Reveal>
             )}
         </div>
     );
